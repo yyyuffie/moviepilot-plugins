@@ -1,0 +1,17 @@
+{
+    "CloudDriveDisk": {
+        "name": "CloudDrive2储存",
+        "description": "使存储支持 CloudDrive2，grpc 原生 API 操作。（个人维护版：存储类型名改为 ASCII 以适配 MoviePilot v3.3.0 多实例存储）",
+        "labels": "云盘",
+        "version": "3.0.3",
+        "release": true,
+        "icon": "Cloudrive_A.png",
+        "author": "DDSRem (patched by yyyuffie)",
+        "system_version": ">=3.3.0",
+        "level": 1,
+        "history": {
+            "v3.0.3": "适配 MoviePilot v3.3.0 多实例存储：_disk_name 由中文「CloudDrive储存」改为 ASCII「clouddrive2」。v3.3.0 起存储实例 ID 校验只接受 [A-Za-z0-9][A-Za-z0-9_.-{]0,47}，中文类型名会导致整理报「不支持的存储类型：CloudDrive储存」并写入无效身份快照。需 MoviePilot >=3.3.0",
+            "v3.0.2": "- 修复移动、重命名遇到瞬时 gRPC 故障时失败的问题，支持重建连接、退避重试和操作结果核验\n- 适配严格文件查询回执，区分文件不存在与查询失败；要求 MoviePilot >=3.2.12"
+        }
+    }
+}
