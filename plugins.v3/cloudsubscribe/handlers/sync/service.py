@@ -2775,14 +2775,15 @@ class SyncHandler:
             except Exception as error:
                 logger.debug(f"清理源盘跨盘临时文件失败：{error}")
 
-    # [PATCH] 转存到 /115未整理 后，直接调用 MoviePilot 整理链（TransferChain.do_transfer），
-    # 不依赖 MP2 目录监控轮询与快照。整理会真实移动文件并产生 115 move_file 事件，
-    # CMS 据此生成对应 STRM。此方式与 P115StrmHelper 的网盘整理一致，识别链路完整。
+    # [PATCH] 转存到 /115未整理 后，用存储 API 取真实文件元数据并直接调用 MP2 整理链。
+    # 不走 CD2 的 FUSE 挂载层：转存刚完成时 FUSE 缓存尚未刷新，Path.exists() 会返回
+    # False，MP2 整理链报「目录或文件不存在」或「没有找到可整理的媒体文件」。
+    # 与 P115StrmHelper 的网盘整理一致，用 StorageChain 拿 fileid/size/modify_time。
     def _trigger_mp_transfer(self, path: str, file_name: str, size: int = 0,
                              fileid: str = "", pickcode: str = "",
                              media_id: str = "", storage: str = "",
                              mediainfo=None) -> None:
-        """在后台线程触发一次 MoviePilot 整理。"""
+        """在后台线程触发一次 MoviePilot 整理（存储 API 取元数据，不走 FUSE）。"""
         import threading
 
         def _run() -> None:
@@ -2790,42 +2791,72 @@ class SyncHandler:
                 import time as _time
                 from pathlib import Path as _Path
                 from app.schemas.file import FileItem as _FileItem
+                from app.chain.storage import StorageChain as _StorageChain
                 from app.chain.transfer import TransferChain as _TransferChain
 
-                # 等 115 侧写入稳定，与 P115StrmHelper 的 media_transfer 一致
-                _time.sleep(3)
-
-                _name = file_name or _Path(path).name
-                _ext = _name.rsplit(".", 1)[1].lower() if "." in _name else ""
-                _base = _name.rsplit(".", 1)[0] if "." in _name else _name
+                _target = _Path(path)
                 _storage = storage or getattr(self._cloud_drive, "key", "") or "u115"
+
+                # 用存储 API 拿真实元数据；转存刚完成时可能短暂查不到，最多重试 40 次
+                storage_chain = _StorageChain()
+                item = None
+                for _i in range(40):
+                    try:
+                        item = storage_chain.get_file_item(
+                            storage=_storage, path=_target
+                        )
+                    except Exception:
+                        item = None
+                    if item and (item.size or 0) > 0:
+                        logger.info(
+                            f"[MP整理触发] 存储 API 已就绪（{_i * 3} 秒）：{path}"
+                        )
+                        break
+                    item = None
+                    _time.sleep(3)
+
+                if not item:
+                    logger.warning(
+                        f"[MP整理触发] 存储 API 等待超时，文件仍不可见：{path}"
+                    )
+                    return
+
+                _name = item.name or file_name or _target.name
+                _ext = (item.extension or "").lower()
+                if not _ext and "." in _name:
+                    _ext = _name.rsplit(".", 1)[1].lower()
+                _base = item.basename or (
+                    _name.rsplit(".", 1)[0] if "." in _name else _name
+                )
 
                 fileitem = _FileItem(
                     storage=_storage,
-                    path=path,
+                    path=item.path or path,
                     type="file",
                     name=_name,
                     basename=_base,
                     extension=_ext,
-                    size=int(size or 0),
-                    fileid=str(fileid or ""),
-                    pickcode=str(pickcode or ""),
-                    modify_time=_time.time(),
+                    size=int(item.size or size or 0),
+                    fileid=str(item.fileid or fileid or ""),
+                    parent_fileid=str(getattr(item, "parent_fileid", "") or ""),
+                    pickcode=str(getattr(item, "pickcode", "") or pickcode or ""),
+                    modify_time=float(getattr(item, "modify_time", 0) or 0),
                 )
-                TransferChainInstance = _TransferChain()
+
+                transfer_chain = _TransferChain()
                 _kw = {"fileitem": fileitem, "background": False}
                 if mediainfo is not None:
                     _kw["mediainfo"] = mediainfo
                 if media_id:
                     _kw["media_source"] = "themoviedb"
                     _kw["media_id"] = str(media_id)
-                ok, msg = TransferChainInstance.do_transfer(**_kw)
+                ok, msg = transfer_chain.do_transfer(**_kw)
                 if ok:
                     logger.info(f"[MP整理触发] 整理成功：{path}")
                 else:
-                    logger.warning(f"[MP整理触发] 整理失败：{path} - {msg}")
+                    logger.warning(f"[MP整理触发] 整理失败：{path} -{ msg}")
             except Exception as err:
-                logger.warning(f"[MP整理触发] 调用异常：{path} - {err}")
+                logger.warning(f"[MP整理触发] 调用异常：{path} -{ err}")
 
         threading.Thread(target=_run, daemon=True, name="cs-mp-transfer").start()
 
