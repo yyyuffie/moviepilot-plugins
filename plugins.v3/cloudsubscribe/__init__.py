@@ -109,7 +109,7 @@ class CloudSubscribe(_PluginBase):
     # 插件图标
     plugin_icon = "https://raw.githubusercontent.com/odomu/MoviePilot-Plugins/main/icons/cloud.png"
     # 插件版本
-    plugin_version = "1.7.14.2"
+    plugin_version = "1.7.15"
     # 插件作者
     plugin_author = "odomu"
     # 作者主页
@@ -602,6 +602,7 @@ class CloudSubscribe(_PluginBase):
         # 初始化客户端/handlers
         self._init_clients()
         self._init_handlers()
+        self._sync_pan_transfer()
         if self._sync_handler:
             self._sync_handler.sync_platform_transfer_history()
         self._update_offline_monitor(
@@ -911,6 +912,26 @@ class CloudSubscribe(_PluginBase):
             "slow_timeout": timeout_values("slow"),
         }
 
+    def _sync_pan_transfer(self):
+        """按配置启动/停止网盘整理线程（监听 115 生活事件）。"""
+        from .utils.pan_transfer import PanTransfer, PLUGIN_DB_PATH
+
+        enabled = bool((self._applied_config or {}).get("pan_transfer_enabled"))
+        current = getattr(self, "_pan_transfer", None)
+        if not enabled:
+            if current:
+                current.stop()
+                self._pan_transfer = None
+            return
+        if current and current._thread and current._thread.is_alive():
+            return
+        try:
+            self._pan_transfer = PanTransfer(self, PLUGIN_DB_PATH)
+            self._pan_transfer.start()
+        except Exception as e:
+            logger.error(f"启动网盘整理失败：{e}")
+            self._pan_transfer = None
+
     def _init_clients(self):
         """初始化驱动管理器与跨盘任务调度。"""
         self._cloud_drive = None
@@ -1030,6 +1051,13 @@ class CloudSubscribe(_PluginBase):
 
     def stop_service(self, preserve_subscribe_queue: bool = False):
         """停止服务"""
+        _pt = getattr(self, "_pan_transfer", None)
+        if _pt:
+            try:
+                _pt.stop()
+            except Exception as _e:
+                logger.debug("停止网盘整理失败：%s" % _e)
+            self._pan_transfer = None
         self._stop_strm_proxy_server()
         if not preserve_subscribe_queue and self._subscribe_search_queue_lock is not None:
             self.cancel_pending_subscribe_searches(shutdown=True)
