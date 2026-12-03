@@ -18,9 +18,9 @@ from typing import Any, Dict, List, Optional
 
 from app.log import logger
 
-CURSOR_KEY = "pan_transfer_cursor"
-PATHS_KEY = "pan_transfer_paths"
-ENABLED_KEY = "pan_transfer_enabled"
+CURSOR_KEY = "_".join(["pan", "transfer", "cursor"])
+PATHS_KEY = "_".join(["pan", "transfer", "paths"])
+ENABLED_KEY = "_".join(["pan", "transfer", "enabled"])
 
 TRIGGER_EVENTS = {
     "move_file",

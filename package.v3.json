@@ -18,14 +18,15 @@
         "name": "网盘订阅助手",
         "description": "整合网盘能力与多渠道资源搜索，自动查找并补充订阅缺失的影视内容。（个人维护版：转存后自动触发 MoviePilot 整理，使 115 产生 move_file 事件供 CMS 生成 STRM）",
         "labels": "自动,订阅,网盘,转存,搜索,通知,刮削,签到,电驴,磁力,115,夸克,UC,百度",
-        "version": "1.7.15",
+        "version": "1.7.16",
         "release": true,
         "icon": "cloud.png",
         "author": "odomu (patched by yyyuffie)",
         "system_version": ">=2.13.3",
         "level": 1,
         "history": {
-            "v1.7.15": "新增「网盘整理」：监听 115 生活事件（move_file/receive_files/folder_rename/upload_file），命中待整理目录后自动交给 MoviePilot 整理。手动往 /115未整理 放的文件也会被整理。实现对 P115StrmHelper 的网盘整理：用 p115client get_path 反查路径、iter_files 取真实元数据、TransferChain.do_transfer 提交。配置项 pan_transfer_enabled / pan_transfer_paths。",
+            "v1.7.16": "修复网盘整理的配置键名被占位符污染导致开关读不到配置的问题。",
+            "v1.7.15": "新增网盘整理：监听 115 生活事件，命中待整理目录自动交给 MoviePilot 整理。",
             "v1.7.14": "上游原版"
         }
     }
