@@ -13,5 +13,20 @@
             "v3.0.3": "适配 MoviePilot v3.3.0 多实例存储：_disk_name 由中文「CloudDrive储存」改为 ASCII「clouddrive2」。v3.3.0 起存储实例 ID 校验只接受 [A-Za-z0-9][A-Za-z0-9_.-{]0,47}，中文类型名会导致整理报「不支持的存储类型：CloudDrive储存」并写入无效身份快照。需 MoviePilot >=3.3.0",
             "v3.0.2": "- 修复移动、重命名遇到瞬时 gRPC 故障时失败的问题，支持重建连接、退避重试和操作结果核验\n- 适配严格文件查询回执，区分文件不存在与查询失败；要求 MoviePilot >=3.2.12"
         }
+    },
+    "CloudSubscribe": {
+        "name": "网盘订阅助手",
+        "description": "整合网盘能力与多渠道资源搜索，自动查找并补充订阅缺失的影视内容。（个人维护版：转存后自动触发 MoviePilot 整理，使 115 产生 move_file 事件供 CMS 生成 STRM）",
+        "labels": "自动,订阅,网盘,转存,搜索,通知,刮削,签到,电驴,磁力,115,夸克,UC,百度",
+        "version": "1.7.14.1",
+        "release": true,
+        "icon": "cloud.png",
+        "author": "odomu (patched by yyyuffie)",
+        "system_version": ">=2.13.3",
+        "level": 1,
+        "history": {
+            "v1.7.14.1": "转存到待整理目录后自动调用 MoviePilot 整理链（TransferChain.do_transfer，透传 mediainfo），使 115 产生 move_file 事件供 CMS 生成 STRM。不依赖 MP2 目录监控轮询与快照，规避 CD2 移动目录后子目录 mtime 早于游标导致增量快照扫不到的问题。仅在 organize_after_transfer=False（不自带整理）时触发。",
+            "v1.7.14": "上游原版"
+        }
     }
 }
