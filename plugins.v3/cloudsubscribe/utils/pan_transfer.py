@@ -57,10 +57,10 @@ class PanTransfer:
             c = sqlite3.connect(self._db_path)
             c.execute(
                 "create table if not exists plugin_meta "
-                "(key text primary key, payload text)"
+                "(key text primary key, value text)"
             )
             row = c.execute(
-                "select payload from plugin_meta where key=?", (CURSOR_KEY,)
+                "select value from plugin_meta where key=?", (CURSOR_KEY,)
             ).fetchone()
             c.close()
             if row and row[0]:
@@ -81,10 +81,10 @@ class PanTransfer:
             c = sqlite3.connect(self._db_path)
             c.execute(
                 "create table if not exists plugin_meta "
-                "(key text primary key, payload text)"
+                "(key text primary key, value text)"
             )
             c.execute(
-                "insert or replace into plugin_meta(key, payload) values(?,?)",
+                "insert or replace into plugin_meta(key, value) values(?,?)",
                 (CURSOR_KEY, json.dumps(self._cursor)),
             )
             c.commit()
@@ -218,9 +218,12 @@ class PanTransfer:
             return False
 
         try:
-            ok, msg = TransferChain().do_transfer(fileitem=fi)
+            ok, msg = TransferChain().do_transfer(
+                fileitem=fi,
+                force=bool(self._cfg().get("pan_transfer_force")),
+            )
             if ok:
-                logger.info("【网盘整理】整理成功：%s" % file_path)
+                logger.info("【网盘整理】已提交整理：%s" % file_path)
             else:
                 logger.warning("【网盘整理】整理失败：%s - %s" % (file_path, msg))
             return bool(ok)

@@ -1,31 +1,16 @@
 {
-    "CloudDriveDisk": {
-        "name": "CloudDrive2储存",
-        "description": "使存储支持 CloudDrive2，grpc 原生 API 操作。（个人维护版：存储类型名改为 ASCII 以适配 MoviePilot v3.3.0 多实例存储）",
-        "labels": "云盘",
-        "version": "3.0.4",
-        "release": true,
-        "icon": "Cloudrive_A.png",
-        "author": "DDSRem (patched by yyyuffie)",
-        "system_version": ">=3.3.0",
-        "level": 1,
-        "history": {
-            "v3.0.4": "修复 __init__.py 的 plugin_version 未随 version.py 同步（3.0.2 vs 3.0.3），导致 MoviePilot 反复提示可升级到 3.0.3 的问题。",
-            "v3.0.3": "适配 MoviePilot v3.3.0 多实例存储：_disk_name 由中文「CloudDrive储存」改为 ASCII「clouddrive2」。v3.3.0 起存储实例 ID 校验只接受 [A-Za-z0-9][A-Za-z0-9_.-{]0,47}，中文类型名会导致整理报「不支持的存储类型：CloudDrive储存」并写入无效身份快照。需 MoviePilot >=3.3.0",
-            "v3.0.2": "- 修复移动、重命名遇到瞬时 gRPC 故障时失败的问题，支持重建连接、退避重试和操作结果核验\n- 适配严格文件查询回执，区分文件不存在与查询失败；要求 MoviePilot >=3.2.12"
-        }
-    },
     "CloudSubscribe": {
         "name": "网盘订阅助手",
         "description": "整合网盘能力与多渠道资源搜索，自动查找并补充订阅缺失的影视内容。（个人维护版：转存后自动触发 MoviePilot 整理，使 115 产生 move_file 事件供 CMS 生成 STRM）",
         "labels": "自动,订阅,网盘,转存,搜索,通知,刮削,签到,电驴,磁力,115,夸克,UC,百度",
-        "version": "1.8.0",
+        "version": "1.8.1",
         "release": true,
         "icon": "cloud.png",
         "author": "odomu (patched by yyyuffie)",
         "system_version": ">=2.13.3",
         "level": 1,
         "history": {
+            "v1.8.1": "修复游标持久化（plugin_meta 列名应为 value 而非 payload，此前静默失败）、新增 pan_transfer_force 开关（MP2 历史去重会跳过已整理文件）、整理日志改为如实描述「已提交整理」。存储名改用 CloudDrive储存（MP2 3.3.0+ 已支持中文存储名，可与 CMSNotify 白名单匹配）。",
             "v1.8.0": "新增网盘整理（对齐 P115StrmHelper）：监听 115 生活事件，命中 pan_transfer_paths 后交 MP2 整理。用父目录 list_files 按名匹配取文件项，规避刚移动后全路径查询失败；支持 pan_transfer_storage / pan_transfer_storage_prefix 映射 CD2 挂载前缀。实测：恐怖游轮 (2009) 成功整理为 恐怖游轮 (2009) [tmdbid=26466]。",
             "v1.7.14": "上游原版"
         }

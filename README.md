@@ -6,8 +6,7 @@
 
 | 插件 | 版本 | 说明 |
 |---|---|---|
-| CloudDriveDisk | 3.0.3 | 原作者 DDSRem，本仓库打了兼容性补丁 |
-| CloudSubscribe | 1.7.14.1 | 原作者 odomu，本仓库打了 STRM 联动补丁 |
+| CloudSubscribe | 1.8.1 | 原作者 odomu，本仓库打了网盘整理补丁 |
 
 ## CloudDriveDisk 补丁说明
 
