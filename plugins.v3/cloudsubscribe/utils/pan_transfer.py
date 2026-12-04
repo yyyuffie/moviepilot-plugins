@@ -221,6 +221,8 @@ class PanTransfer:
             ok, msg = TransferChain().do_transfer(
                 fileitem=fi,
                 force=bool(self._cfg().get("pan_transfer_force")),
+                manual=True,
+                reorganize=bool(self._cfg().get("pan_transfer_reorganize", True)),
             )
             if ok:
                 logger.info("【网盘整理】已提交整理：%s" % file_path)
