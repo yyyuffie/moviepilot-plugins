@@ -109,7 +109,7 @@ class CloudSubscribe(_PluginBase):
     # 插件图标
     plugin_icon = "https://raw.githubusercontent.com/odomu/MoviePilot-Plugins/main/icons/cloud.png"
     # 插件版本
-    plugin_version = "1.7.14.3"
+    plugin_version = "1.8.0"
     # 插件作者
     plugin_author = "odomu"
     # 作者主页
@@ -916,7 +916,11 @@ class CloudSubscribe(_PluginBase):
         """按配置启动/停止网盘整理线程（监听 115 生活事件）。"""
         from .utils.pan_transfer import PanTransfer, PLUGIN_DB_PATH
 
-        enabled = bool((self._applied_config or {}).get("pan_transfer_enabled"))
+        try:
+            _cfg = self._get_data_store().load_config() or{ }
+        except Exception:
+            _cfg = self._applied_config or{ }
+        enabled = bool(_cfg.get("pan_transfer_enabled"))
         current = getattr(self, "_pan_transfer", None)
         if not enabled:
             if current:

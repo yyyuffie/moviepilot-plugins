@@ -123,6 +123,8 @@ class UIConfig:
             "pan_transfer_enabled": False,
             "pan_transfer_paths": "/115未整理",
             "pan_transfer_interval": 60,
+            "pan_transfer_storage": "clouddrive2",
+            "pan_transfer_storage_prefix": "/115open",
             "pan_transfer_unrecognized_path": "",
             "organize_subtitles": True,
             "subtitle_traditional_to_simplified": False,

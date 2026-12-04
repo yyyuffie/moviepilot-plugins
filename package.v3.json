@@ -18,15 +18,14 @@
         "name": "网盘订阅助手",
         "description": "整合网盘能力与多渠道资源搜索，自动查找并补充订阅缺失的影视内容。（个人维护版：转存后自动触发 MoviePilot 整理，使 115 产生 move_file 事件供 CMS 生成 STRM）",
         "labels": "自动,订阅,网盘,转存,搜索,通知,刮削,签到,电驴,磁力,115,夸克,UC,百度",
-        "version": "1.7.14.3",
+        "version": "1.8.0",
         "release": true,
         "icon": "cloud.png",
         "author": "odomu (patched by yyyuffie)",
         "system_version": ">=2.13.3",
         "level": 1,
         "history": {
-            "v1.7.14.3": "新增网盘整理（监听 115 生活事件自动触发 MP 整理），并修复配置键名被占位符污染的问题。",
-            "v1.7.14.2": "改用 StorageChain.get_file_item 取元数据。",
+            "v1.8.0": "新增网盘整理（对齐 P115StrmHelper）：监听 115 生活事件，命中 pan_transfer_paths 后交 MP2 整理。用父目录 list_files 按名匹配取文件项，规避刚移动后全路径查询失败；支持 pan_transfer_storage / pan_transfer_storage_prefix 映射 CD2 挂载前缀。实测：恐怖游轮 (2009) 成功整理为 恐怖游轮 (2009) [tmdbid=26466]。",
             "v1.7.14": "上游原版"
         }
     }

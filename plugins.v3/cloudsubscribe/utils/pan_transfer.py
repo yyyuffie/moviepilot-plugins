@@ -172,74 +172,61 @@ class PanTransfer:
             logger.warning("【网盘整理】拉取生活事件失败：%s" % e)
         return out
 
-    # ---------- 提交整理 ----------
-    def _submit(self, client, storage, file_path):
+    # ---------- 解析 FileItem（对齐 P115StrmHelper 的 resolve_file_via_parent_list）----------
+    def _resolve_fileitem(self, storage_chain, storage, file_path):
+        """不经目标文件全路径查询，改为解析父目录后在子项里按名匹配。
+
+        文件刚移动/转存时，对目标文件做全路径 get_file_item 会失败（挂载层
+        缓存尚未刷新），P115StrmHelper 因此改用「父目录 list_files 按名匹配」。
+
+        CD2 根下通常多一层（如 /115open），用 pan_transfer_storage_prefix 映射，
+        对应 P115StrmHelper 的 pan_transfer_clouddrive2_config.prefix。
+        """
+        posix = Path(file_path).as_posix().rstrip("/")
+        prefix = str(self._cfg().get("pan_transfer_storage_prefix") or "").strip().rstrip("/")
+        if prefix and not posix.startswith(prefix + "/"):
+            posix = prefix + posix
+        child_name = Path(posix).name
+        if not child_name:
+            return None
+
+        parent_path = Path(posix).parent
         try:
-            from p115client.tool.iterdir import iter_files
-            from app.schemas.file import FileItem
+            parent_item = storage_chain.get_file_item(storage=storage, path=parent_path)
+            if not parent_item:
+                logger.warning("【网盘整理】无法解析父目录：%s" % parent_path)
+                return None
+            for child in (storage_chain.list_files(parent_item) or []):
+                if (getattr(child, "name", "") or "") == child_name:
+                    return child
+        except Exception as e:
+            logger.warning("【网盘整理】解析文件失败 %s：%s" % (posix, e))
+        return None
+
+    # ---------- 提交整理 ----------
+    def _submit(self, storage, file_path):
+        try:
+            from app.chain.storage import StorageChain
             from app.chain.transfer import TransferChain
         except Exception as e:
             logger.warning("【网盘整理】依赖导入失败：%s" % e)
             return False
 
-        target = Path(file_path)
-        parent = target.parent.as_posix()
-        exts = set(getattr(self._plugin, "_media_ext", None) or DEFAULT_EXTS)
-
-        try:
-            r = client.fs_dir_getid(parent)
-            if not r.get("state") or not r.get("id"):
-                logger.warning("【网盘整理】目录不存在：%s" % parent)
-                return False
-            cid = int(r["id"])
-        except Exception as e:
-            logger.warning("【网盘整理】解析目录 %s 失败：%s" % (parent, e))
+        fi = self._resolve_fileitem(StorageChain(), storage, file_path)
+        if not fi:
+            logger.warning("【网盘整理】未能解析到文件项：%s" % file_path)
             return False
 
-        chain = TransferChain()
-        n = 0
         try:
-            for item in iter_files(
-                client,
-                cid=cid,
-                with_path=True,
-                order="user_ptime",
-                with_ancestors=True,
-                cooldown=2,
-                use_media_api=False,
-                app="android",
-            ):
-                ipath = str(item.get("path") or "")
-                if not ipath or not ipath.startswith(parent):
-                    continue
-                suffix = Path(ipath).suffix.lower()
-                if suffix not in exts:
-                    continue
-                fi = FileItem(
-                    storage=storage,
-                    fileid=str(item.get("id") or ""),
-                    parent_fileid=str(item.get("parent_id") or ""),
-                    path=ipath,
-                    type="file",
-                    name=Path(ipath).name,
-                    basename=Path(ipath).stem,
-                    extension=suffix[1:],
-                    size=int(item.get("size") or 0),
-                    pickcode=str(item.get("pickcode") or ""),
-                    modify_time=item.get("ctime") or 0,
-                )
-                try:
-                    chain.do_transfer(fileitem=fi)
-                    n += 1
-                    logger.info("【网盘整理】已提交整理：%s" % ipath)
-                except Exception as e:
-                    logger.warning("【网盘整理】提交失败：%s - %s" % (ipath, e))
+            ok, msg = TransferChain().do_transfer(fileitem=fi)
+            if ok:
+                logger.info("【网盘整理】整理成功：%s" % file_path)
+            else:
+                logger.warning("【网盘整理】整理失败：%s - %s" % (file_path, msg))
+            return bool(ok)
         except Exception as e:
-            logger.warning("【网盘整理】遍历目录失败：%s - %s" % (parent, e))
-
-        if n:
-            logger.info("【网盘整理】%s 共提交 %s 个文件" % (parent, n))
-        return n > 0
+            logger.warning("【网盘整理】提交失败 %s：%s" % (file_path, e))
+            return False
 
     # ---------- 主循环 ----------
     def _tick(self, client, storage):
@@ -280,9 +267,16 @@ class PanTransfer:
             if not any(full == r or full.startswith(r + "/") for r in roots):
                 continue
 
+            # 目录事件交给 MP2 自行遍历；文件事件按后缀过滤
+            is_dir = str(ev.get("file_category")) == "0"
+            if not is_dir:
+                ext = Path(fname).suffix.lower()
+                if ext not in (getattr(self._plugin, "_media_ext", None) or DEFAULT_EXTS):
+                    continue
+
             logger.info("【网盘整理】命中待整理：%s" % full)
             time.sleep(3)
-            self._submit(client, storage, full)
+            self._submit(storage, full)
 
         self._save_cursor()
 
@@ -306,7 +300,8 @@ class PanTransfer:
                         continue
                     client = P115Client(cookies)
                     storage = str(
-                        getattr(drive, "key", "") or "clouddrive2"
+                        self._cfg().get("pan_transfer_storage")
+                        or "clouddrive2"
                     )
                     self._load_cursor()
                     logger.info("【网盘整理】客户端就绪")
